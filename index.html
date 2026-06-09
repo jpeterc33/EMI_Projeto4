@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>WebXR — VR & AR</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    :root {
+      --bg: #04050f;
+      --border: rgba(255,255,255,0.08);
+      --text: #e2e4f0;
+      --muted: rgba(255,255,255,0.35);
+      --vr: #a855f7;
+      --ar: #00c8ff;
+    }
+    html, body { min-height:100%; }
+    body {
+      background:var(--bg); color:var(--text);
+      font-family:'Space Grotesk',sans-serif;
+      min-height:100vh; display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      padding:2rem 1rem; overflow-x:hidden;
+    }
+    body::before {
+      content:''; position:fixed; inset:0; z-index:0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px);
+      background-size:60px 60px; pointer-events:none;
+    }
+    .glow1 {
+      position:fixed; width:500px; height:500px;
+      top:-150px; left:-150px; border-radius:50%;
+      background:radial-gradient(circle,rgba(168,85,247,0.07),transparent 70%);
+      pointer-events:none; z-index:0;
+    }
+    .glow2 {
+      position:fixed; width:400px; height:400px;
+      bottom:-100px; right:-100px; border-radius:50%;
+      background:radial-gradient(circle,rgba(0,200,255,0.07),transparent 70%);
+      pointer-events:none; z-index:0;
+    }
+    .wrap { position:relative; z-index:1; width:100%; max-width:760px; }
+
+    header { text-align:center; margin-bottom:3rem; }
+    .label {
+      display:inline-block; font-family:'Space Mono',monospace;
+      font-size:0.65rem; letter-spacing:0.2em;
+      border:1px solid rgba(255,255,255,0.15);
+      color:var(--muted); padding:0.3rem 0.8rem; margin-bottom:1.2rem;
+    }
+    header h1 {
+      font-size:clamp(2rem,5vw,3rem); font-weight:700;
+      letter-spacing:-0.02em; line-height:1.1; margin-bottom:0.8rem;
+    }
+    header h1 .vr { color:var(--vr); }
+    header h1 .ar { color:var(--ar); }
+    header p { color:var(--muted); font-size:0.88rem; line-height:1.6; max-width:460px; margin:0 auto; }
+
+    .cards { display:grid; grid-template-columns:1fr 1fr; gap:1.2rem; margin-bottom:2rem; }
+    @media(max-width:560px) { .cards { grid-template-columns:1fr; } }
+
+    .card {
+      background:rgba(255,255,255,0.02); border:1px solid var(--border);
+      padding:2rem 1.8rem; text-decoration:none; color:var(--text);
+      display:flex; flex-direction:column; position:relative; overflow:hidden;
+      transition:border-color 0.3s, transform 0.3s;
+    }
+    .card:hover { transform:translateY(-3px); }
+    .card.vr:hover { border-color:rgba(168,85,247,0.4); }
+    .card.ar:hover { border-color:rgba(0,200,255,0.4); }
+    .card-line {
+      position:absolute; top:0; left:0; right:0; height:3px;
+    }
+    .card.vr .card-line { background:linear-gradient(90deg,#7c3aed,#a855f7); }
+    .card.ar .card-line { background:linear-gradient(90deg,#0057ff,#00c8ff); }
+
+    .card-num {
+      font-family:'Space Mono',monospace; font-size:0.62rem;
+      color:var(--muted); letter-spacing:0.15em; margin-bottom:1rem;
+    }
+    .card-icon { font-size:2.2rem; margin-bottom:0.9rem; }
+    .card h2 { font-size:1.1rem; font-weight:700; margin-bottom:0.5rem; }
+    .card p  { font-size:0.8rem; color:var(--muted); line-height:1.6; flex:1; }
+    .card-tags { display:flex; flex-wrap:wrap; gap:0.35rem; margin-top:1.2rem; }
+    .tag {
+      font-family:'Space Mono',monospace; font-size:0.58rem;
+      letter-spacing:0.08em; padding:0.22rem 0.55rem;
+      border:1px solid var(--border); color:var(--muted);
+    }
+    .card-cta {
+      margin-top:1.4rem; font-family:'Space Mono',monospace;
+      font-size:0.7rem; letter-spacing:0.1em;
+    }
+    .card.vr .card-cta { color:var(--vr); }
+    .card.ar .card-cta { color:var(--ar); }
+
+    footer {
+      text-align:center; font-size:0.7rem; color:var(--muted);
+      font-family:'Space Mono',monospace; letter-spacing:0.05em;
+    }
+    footer span { color:rgba(255,255,255,0.5); }
+  </style>
+</head>
+<body>
+<div class="glow1"></div>
+<div class="glow2"></div>
+<div class="wrap">
+  <header>
+    <div class="label">Projeto 3 · EMI · ISTEC Porto</div>
+    <h1>Web<span class="vr">VR</span> & Web<span class="ar">AR</span></h1>
+    <p>Experiências imersivas construídas com A-Frame e AR.js, publicadas via GitHub Pages.</p>
+  </header>
+
+  <div class="cards">
+    <a class="card vr" href="vr/index.html">
+      <div class="card-line"></div>
+      <div class="card-num">PROJETO A</div>
+      <div class="card-icon">🕶️</div>
+      <h2>Viagem pelo Espaço</h2>
+      <p>Tour virtual 360° por 3 ambientes espaciais — Marte, uma Nebulosa e uma Estação Orbital — com navegação por olhar (gaze).</p>
+      <div class="card-tags">
+        <span class="tag">A-FRAME</span>
+        <span class="tag">VR 360°</span>
+        <span class="tag">HOTSPOTS</span>
+        <span class="tag">GAZE</span>
+      </div>
+      <div class="card-cta">ENTRAR NA EXPERIÊNCIA →</div>
+    </a>
+
+    <a class="card ar" href="ar/index.html">
+      <div class="card-line"></div>
+      <div class="card-num">PROJETO B</div>
+      <div class="card-icon">📱</div>
+      <h2>Cidade Futurista</h2>
+      <p>Realidade Aumentada baseada em marcador — projeta uma torre arquitetónica com animação matemática e efeitos neon no espaço físico.</p>
+      <div class="card-tags">
+        <span class="tag">AR.JS</span>
+        <span class="tag">MARCADOR</span>
+        <span class="tag">TICK</span>
+        <span class="tag">NEON</span>
+      </div>
+      <div class="card-cta">INICIAR AR →</div>
+    </a>
+  </div>
+
+  <footer>
+    <span>João Pedro</span> · ISTEC Porto · Edições Multimédia Interativas · 2025–26
+  </footer>
+</div>
+</body>
+</html>

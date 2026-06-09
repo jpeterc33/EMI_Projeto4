@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VR 360 — Viagem pelo Espaço</title>
+  <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { overflow:hidden; font-family:'Segoe UI',sans-serif; background:#000; }
+
+    #ui-overlay {
+      position:fixed; inset:0; z-index:999;
+      background:linear-gradient(135deg,#03071e,#1a0533,#03071e);
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      padding:2rem; text-align:center;
+      transition:opacity 0.8s;
+    }
+    #ui-overlay.hide { opacity:0; pointer-events:none; }
+
+    .stars-bg {
+      position:absolute; inset:0; overflow:hidden; pointer-events:none;
+    }
+    .star {
+      position:absolute; background:#fff; border-radius:50%;
+      animation:twinkle 3s infinite alternate;
+    }
+    @keyframes twinkle { from{opacity:0.2} to{opacity:1} }
+
+    .ui-content { position:relative; z-index:1; max-width:420px; }
+    .ui-badge {
+      display:inline-block; border:1px solid rgba(150,80,255,0.6);
+      color:rgba(180,120,255,0.9); font-size:0.65rem;
+      letter-spacing:0.2em; padding:0.3rem 1rem; margin-bottom:1.5rem;
+    }
+    #ui-overlay h1 {
+      font-size:clamp(2rem,6vw,3rem); font-weight:700;
+      color:#fff; margin-bottom:0.5rem; line-height:1.1;
+    }
+    #ui-overlay h1 span { color:#a855f7; }
+    #ui-overlay p {
+      color:rgba(255,255,255,0.6); font-size:0.88rem;
+      line-height:1.7; margin-bottom:1.5rem;
+    }
+
+    .instrucoes {
+      background:rgba(168,85,247,0.07);
+      border:1px solid rgba(168,85,247,0.2);
+      padding:1rem 1.2rem; margin-bottom:1.8rem; text-align:left;
+    }
+    .instrucoes h3 {
+      font-size:0.65rem; letter-spacing:0.15em; color:#a855f7;
+      text-transform:uppercase; margin-bottom:0.6rem;
+    }
+    .instrucoes li {
+      font-size:0.82rem; color:rgba(255,255,255,0.7);
+      line-height:1.8; list-style:none; padding-left:1.2rem; position:relative;
+    }
+    .instrucoes li::before { content:'›'; position:absolute; left:0; color:#a855f7; }
+
+    #btnEntrar {
+      background:linear-gradient(90deg,#7c3aed,#a855f7);
+      border:none; color:#fff; font-size:0.85rem; font-weight:700;
+      letter-spacing:0.12em; text-transform:uppercase;
+      padding:0.9rem 2.5rem; cursor:pointer; width:100%;
+      max-width:300px; transition:opacity 0.2s;
+      clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+    }
+    #btnEntrar:hover { opacity:0.85; }
+
+    /* HUD */
+    #hud {
+      position:fixed; top:1rem; left:1rem; right:1rem;
+      z-index:100; display:none; justify-content:space-between;
+      pointer-events:none;
+    }
+    #hud.show { display:flex; }
+    .hud-pill {
+      background:rgba(0,0,0,0.7); border:1px solid rgba(168,85,247,0.4);
+      color:rgba(255,255,255,0.8); font-size:0.7rem;
+      letter-spacing:0.08em; padding:0.4rem 0.9rem;
+      backdrop-filter:blur(8px);
+    }
+    .hud-pill span { color:#a855f7; }
+
+    /* NOME DA CENA */
+    #scene-name {
+      position:fixed; bottom:3rem; left:50%;
+      transform:translateX(-50%); z-index:100;
+      background:rgba(0,0,0,0.7); border:1px solid rgba(168,85,247,0.3);
+      color:#fff; font-size:0.85rem; letter-spacing:0.1em;
+      padding:0.5rem 1.5rem; text-align:center;
+      backdrop-filter:blur(8px); display:none;
+      transition:opacity 0.5s;
+    }
+    #scene-name.show { display:block; }
+  </style>
+</head>
+<body>
+
+<!-- OVERLAY -->
+<div id="ui-overlay">
+  <div class="stars-bg" id="stars"></div>
+  <div class="ui-content">
+    <div class="ui-badge">WebVR · A-Frame · 360°</div>
+    <h1>Viagem pelo<br><span>Espaço</span></h1>
+    <p>Uma experiência imersiva de Realidade Virtual que te leva através de 3 ambientes espaciais distintos — do deserto marciano à nebulosa e à estação orbital.</p>
+    <div class="instrucoes">
+      <h3>Navegação</h3>
+      <ul>
+        <li>Olha para as esferas coloridas para navegar</li>
+        <li>Mantém o olhar 1.5s para ativar o hotspot</li>
+        <li>No PC: arrasta para rodar a câmara</li>
+        <li>No telemóvel: move o dispositivo</li>
+      </ul>
+    </div>
+    <button id="btnEntrar">ENTRAR NA EXPERIÊNCIA →</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-pill">VR <span>ATIVO</span></div>
+  <div class="hud-pill" id="hud-scene">Ambiente 1/3</div>
+  <div class="hud-pill">Olha para navegar</div>
+</div>
+
+<!-- NOME DA CENA -->
+<div id="scene-name" id="scene-label"></div>
+
+<!-- CENA A-FRAME -->
+<a-scene id="cena"
+  background="color:#000"
+  renderer="antialias:true"
+  vr-mode-ui="enabled:true"
+  style="display:none">
+
+  <a-assets>
+    <!-- Céus procedurais via gradientes de cor (sem imagens externas) -->
+  </a-assets>
+
+  <!-- CÉU -->
+  <a-sky id="ceu" color="#0a0020" radius="500"></a-sky>
+
+  <!-- ESTRELAS AMBIENTE -->
+  <a-entity id="estrelas"></a-entity>
+
+  <!-- ======= AMBIENTE 1: MARTE ======= -->
+  <a-entity id="amb1" visible="true">
+    <!-- Chão marciano -->
+    <a-plane position="0 -1.5 0" rotation="-90 0 0"
+      width="200" height="200" color="#8B3A2F"
+      material="roughness:1; metalness:0">
+    </a-plane>
+    <!-- Rochas -->
+    <a-sphere position="5 -1 -8"  radius="1.2" color="#6B2E24" material="roughness:1"></a-sphere>
+    <a-sphere position="-7 -1.2 -6" radius="0.8" color="#7A3428" material="roughness:1"></a-sphere>
+    <a-sphere position="3 -1.3 -12" radius="1.5" color="#5C2820" material="roughness:1"></a-sphere>
+    <a-box position="-4 -1 -10" width="2" height="1" depth="1.5" color="#6B2E24" material="roughness:1"></a-box>
+    <!-- Texto ambiente -->
+    <a-text value="MARTE\nDeserto Vermelho" position="0 1.5 -6" align="center"
+      color="#ff9966" width="6" font="exo2bold"></a-text>
+    <!-- Partículas de poeira -->
+    <a-sphere position="2 0.5 -5" radius="0.05" color="#cc6644"
+      material="transparent:true;opacity:0.6"
+      animation="property:position; to:4 1.5 -7; dur:4000; loop:true; dir:alternate; easing:easeInOutSine">
+    </a-sphere>
+    <a-sphere position="-3 0.3 -4" radius="0.04" color="#cc6644"
+      material="transparent:true;opacity:0.5"
+      animation="property:position; to:-5 1.2 -6; dur:5000; loop:true; dir:alternate; easing:easeInOutSine">
+    </a-sphere>
+  </a-entity>
+
+  <!-- ======= AMBIENTE 2: NEBULOSA ======= -->
+  <a-entity id="amb2" visible="false">
+    <!-- Nuvens de gás coloridas -->
+    <a-sphere position="0 0 -20" radius="15" color="#1a0040"
+      material="transparent:true;opacity:0.5;side:back"></a-sphere>
+    <a-sphere position="8 3 -15" radius="8" color="#4400aa"
+      material="transparent:true;opacity:0.3"></a-sphere>
+    <a-sphere position="-10 -2 -18" radius="10" color="#002266"
+      material="transparent:true;opacity:0.3"></a-sphere>
+    <!-- Estrelas brilhantes -->
+    <a-sphere position="4 2 -10" radius="0.15" color="#ffffff"
+      material="emissive:#ffffff;emissiveIntensity:2"
+      animation="property:material.emissiveIntensity; from:2; to:0.5; dur:1500; loop:true; dir:alternate">
+    </a-sphere>
+    <a-sphere position="-6 4 -12" radius="0.1" color="#aaddff"
+      material="emissive:#aaddff;emissiveIntensity:2"
+      animation="property:material.emissiveIntensity; from:2; to:0.5; dur:2000; loop:true; dir:alternate">
+    </a-sphere>
+    <a-sphere position="7 -2 -14" radius="0.12" color="#ffaadd"
+      material="emissive:#ffaadd;emissiveIntensity:2"
+      animation="property:material.emissiveIntensity; from:2; to:0.5; dur:1800; loop:true; dir:alternate">
+    </a-sphere>
+    <!-- Texto -->
+    <a-text value="NEBULOSA\nNuvem Cósmica" position="0 1.5 -6" align="center"
+      color="#cc88ff" width="6"></a-text>
+    <!-- Partícula orbital -->
+    <a-sphere position="0 0 -8" radius="0.08" color="#ff88ff"
+      material="emissive:#ff88ff;emissiveIntensity:1.5"
+      animation="property:rotation; to:0 360 0; dur:6000; loop:true; easing:linear">
+    </a-sphere>
+  </a-entity>
+
+  <!-- ======= AMBIENTE 3: ESTAÇÃO ORBITAL ======= -->
+  <a-entity id="amb3" visible="false">
+    <!-- Estrutura da estação -->
+    <a-cylinder position="0 0 -8" radius="0.3" height="6" color="#aaaacc"
+      rotation="0 0 90" material="metalness:0.9;roughness:0.1"
+      animation="property:rotation; to:0 0 450; dur:20000; loop:true; easing:linear">
+    </a-cylinder>
+    <!-- Painéis solares -->
+    <a-box position="4 0 -8" width="3" height="0.05" depth="1.5" color="#1144aa"
+      material="metalness:0.8;emissive:#0022aa;emissiveIntensity:0.3"
+      animation="property:rotation; to:0 0 360; dur:20000; loop:true; easing:linear">
+    </a-box>
+    <a-box position="-4 0 -8" width="3" height="0.05" depth="1.5" color="#1144aa"
+      material="metalness:0.8;emissive:#0022aa;emissiveIntensity:0.3"
+      animation="property:rotation; to:0 0 360; dur:20000; loop:true; easing:linear">
+    </a-box>
+    <!-- Terra ao fundo -->
+    <a-sphere position="-15 -8 -30" radius="12" color="#1a6644"
+      material="metalness:0;roughness:0.8">
+    </a-sphere>
+    <!-- Lua -->
+    <a-sphere position="20 5 -25" radius="4" color="#aaaaaa"
+      material="roughness:1">
+    </a-sphere>
+    <!-- Texto -->
+    <a-text value="ESTAÇÃO ORBITAL\nÓrbita Terrestre" position="0 1.5 -6" align="center"
+      color="#88ccff" width="6"></a-text>
+    <!-- Satélite em órbita -->
+    <a-entity
+      animation="property:rotation; to:0 360 0; dur:8000; loop:true; easing:linear">
+      <a-box position="6 0 0" width="0.3" height="0.15" depth="0.6" color="#ccccdd"
+        material="metalness:0.9"></a-box>
+    </a-entity>
+  </a-entity>
+
+  <!-- ======= HOTSPOTS ======= -->
+
+  <!-- Hotspots Ambiente 1 → 2 e 1 → 3 -->
+  <a-entity id="hotspots-amb1" visible="true">
+    <a-entity mudar-cena="destino:2" position="-4 1.6 -5">
+      <a-sphere radius="0.25" color="#aa44ff"
+        material="emissive:#aa44ff;emissiveIntensity:0.8"
+        animation__scale="property:scale; to:1.3 1.3 1.3; dur:1000; loop:true; dir:alternate"
+        animation__glow="property:material.emissiveIntensity; to:1.5; dur:800; loop:true; dir:alternate">
+      </a-sphere>
+      <a-ring radius-inner="0.3" radius-outer="0.4" color="#aa44ff" rotation="0 0 0"
+        material="transparent:true;opacity:0.6"
+        animation="property:rotation; to:0 360 0; dur:3000; loop:true; easing:linear">
+      </a-ring>
+      <a-text value="NEBULOSA →" position="0 0.55 0" align="center" width="3" color="#fff"></a-text>
+    </a-entity>
+    <a-entity mudar-cena="destino:3" position="4 1.6 -5">
+      <a-sphere radius="0.25" color="#44aaff"
+        material="emissive:#44aaff;emissiveIntensity:0.8"
+        animation__scale="property:scale; to:1.3 1.3 1.3; dur:1200; loop:true; dir:alternate"
+        animation__glow="property:material.emissiveIntensity; to:1.5; dur:1000; loop:true; dir:alternate">
+      </a-sphere>
+      <a-ring radius-inner="0.3" radius-outer="0.4" color="#44aaff" rotation="0 0 0"
+        material="transparent:true;opacity:0.6"
+        animation="property:rotation; to:0 360 0; dur:2500; loop:true; easing:linear">
+      </a-ring>
+      <a-text value="ESTAÇÃO →" position="0 0.55 0" align="center" width="3" color="#fff"></a-text>
+    </a-entity>
+  </a-entity>
+
+  <!-- Hotspots Ambiente 2 → 1 e 2 → 3 -->
+  <a-entity id="hotspots-amb2" visible="false">
+    <a-entity mudar-cena="destino:1" position="-4 1.6 -5">
+      <a-sphere radius="0.25" color="#ff6644"
+        material="emissive:#ff6644;emissiveIntensity:0.8"
+        animation__scale="property:scale; to:1.3 1.3 1.3; dur:1000; loop:true; dir:alternate">
+      </a-sphere>
+      <a-ring radius-inner="0.3" radius-outer="0.4" color="#ff6644"
+        material="transparent:true;opacity:0.6"
+        animation="property:rotation; to:0 360 0; dur:3000; loop:true; easing:linear">
+      </a-ring>
+      <a-text value="← MARTE" position="0 0.55 0" align="center" width="3" color="#fff"></a-text>
+    </a-entity>
+    <a-entity mudar-cena="destino:3" position="4 1.6 -5">
+      <a-sphere radius="0.25" color="#44aaff"
+        material="emissive:#44aaff;emissiveIntensity:0.8"
+        animation__scale="property:scale; to:1.3 1.3 1.3; dur:1200; loop:true; dir:alternate">
+      </a-sphere>
+      <a-ring radius-inner="0.3" radius-outer="0.4" color="#44aaff"
+        material="transparent:true;opacity:0.6"
+        animation="property:rotation; to:0 360 0; dur:2500; loop:true; easing:linear">
+      </a-ring>
+      <a-text value="ESTAÇÃO →" position="0 0.55 0" align="center" width="3" color="#fff"></a-text>
+    </a-entity>
+  </a-entity>
+
+  <!-- Hotspots Ambiente 3 → 1 e 3 → 2 -->
+  <a-entity id="hotspots-amb3" visible="false">
+    <a-entity mudar-cena="destino:1" position="-4 1.6 -5">
+      <a-sphere radius="0.25" color="#ff6644"
+        material="emissive:#ff6644;emissiveIntensity:0.8"
+        animation__scale="property:scale; to:1.3 1.3 1.3; dur:1000; loop:true; dir:alternate">
+      </a-sphere>
+      <a-ring radius-inner="0.3" radius-outer="0.4" color="#ff6644"
+        material="transparent:true;opacity:0.6"
+        animation="property:rotation; to:0 360 0; dur:3000; loop:true; easing:linear">
+      </a-ring>
+      <a-text value="← MARTE" position="0 0.55 0" align="center" width="3" color="#fff"></a-text>
+    </a-entity>
+    <a-entity mudar-cena="destino:2" position="4 1.6 -5">
+      <a-sphere radius="0.25" color="#aa44ff"
+        material="emissive:#aa44ff;emissiveIntensity:0.8"
+        animation__scale="property:scale; to:1.3 1.3 1.3; dur:1200; loop:true; dir:alternate">
+      </a-sphere>
+      <a-ring radius-inner="0.3" radius-outer="0.4" color="#aa44ff"
+        material="transparent:true;opacity:0.6"
+        animation="property:rotation; to:0 360 0; dur:2500; loop:true; easing:linear">
+      </a-ring>
+      <a-text value="NEBULOSA →" position="0 0.55 0" align="center" width="3" color="#fff"></a-text>
+    </a-entity>
+  </a-entity>
+
+  <!-- CÂMARA COM CURSOR GAZE -->
+  <a-entity camera look-controls wasd-controls position="0 1.6 0">
+    <a-cursor
+      fuse="true" fuse-timeout="1500"
+      animation__click="property:scale; startEvents:click; from:0.1 0.1 0.1; to:1 1 1; dur:150"
+      animation__fusing="property:scale; startEvents:fusing; from:1 1 1; to:0.1 0.1 0.1; dur:1500"
+      event-set__mouseenter="_event:mouseenter; color:#a855f7"
+      event-set__mouseleave="_event:mouseleave; color:#ffffff"
+      raycaster="objects:a-sphere"
+      material="color:#fff; shader:flat; transparent:true; opacity:0.9"
+      position="0 0 -1"
+      geometry="primitive:ring; radiusInner:0.018; radiusOuter:0.026">
+    </a-cursor>
+  </a-entity>
+
+  <!-- LUZ AMBIENTE -->
+  <a-light type="ambient" color="#ffffff" intensity="0.4"></a-light>
+  <a-light type="directional" position="1 2 1" color="#ffffff" intensity="0.8"></a-light>
+
+</a-scene>
+
+<script>
+// ── COMPONENTE: mudar-cena ─────────────────────────────
+AFRAME.registerComponent('mudar-cena', {
+  schema: { destino: { type: 'string' } },
+  init: function() {
+    var self = this;
+    this.el.addEventListener('click', function() {
+      self.trocarAmbiente(self.data.destino);
+    });
+  },
+  trocarAmbiente: function(destino) {
+    var num = parseInt(destino);
+
+    // Cores do céu por ambiente
+    var cores = { 1:'#1a0800', 2:'#0a0020', 3:'#000005' };
+    document.querySelector('#ceu').setAttribute('color', cores[num] || '#000');
+
+    // Visibilidade dos ambientes
+    [1,2,3].forEach(function(i) {
+      var amb = document.querySelector('#amb' + i);
+      var hs  = document.querySelector('#hotspots-amb' + i);
+      var ativo = (i === num);
+      if (amb) amb.setAttribute('visible', ativo);
+      if (hs)  {
+        hs.setAttribute('visible', ativo);
+        hs.setAttribute('scale', ativo ? '1 1 1' : '0 0 0');
+      }
+    });
+
+    // Atualizar HUD
+    var nomes = { 1:'Marte — Deserto Vermelho', 2:'Nebulosa — Nuvem Cósmica', 3:'Estação Orbital' };
+    document.getElementById('hud-scene').textContent = 'Ambiente ' + num + '/3';
+
+    // Mostrar nome da cena
+    var label = document.getElementById('scene-name');
+    label.textContent = nomes[num] || '';
+    label.classList.add('show');
+    setTimeout(function() { label.classList.remove('show'); label.style.display='none'; }, 3000);
+    label.style.display = 'block';
+  }
+});
+
+// ── ESTRELAS GERADAS PROCEDURALMENTE ──────────────────
+function gerarEstrelas() {
+  var container = document.getElementById('estrelas');
+  for (var i = 0; i < 200; i++) {
+    var star = document.createElement('a-sphere');
+    var theta = Math.random() * Math.PI * 2;
+    var phi   = Math.random() * Math.PI;
+    var r     = 400;
+    var x = r * Math.sin(phi) * Math.cos(theta);
+    var y = r * Math.sin(phi) * Math.sin(theta);
+    var z = r * Math.cos(phi);
+    var size  = Math.random() * 0.6 + 0.1;
+    var alpha = Math.random() * 0.8 + 0.2;
+    star.setAttribute('position', x + ' ' + y + ' ' + z);
+    star.setAttribute('radius', size);
+    star.setAttribute('color', '#ffffff');
+    star.setAttribute('material', 'emissive:#ffffff;emissiveIntensity:' + alpha + ';shader:flat');
+    container.appendChild(star);
+  }
+}
+
+// ── OVERLAY → CENA ─────────────────────────────────────
+document.getElementById('btnEntrar').addEventListener('click', function() {
+  var overlay = document.getElementById('ui-overlay');
+  overlay.classList.add('hide');
+  setTimeout(function() {
+    overlay.style.display = 'none';
+    document.getElementById('cena').style.display = 'block';
+    document.getElementById('hud').classList.add('show');
+    gerarEstrelas();
+  }, 800);
+});
+
+// ── ESTRELAS NO OVERLAY ─────────────────────────────────
+(function() {
+  var container = document.getElementById('stars');
+  for (var i = 0; i < 120; i++) {
+    var s = document.createElement('div');
+    s.className = 'star';
+    var size = Math.random() * 2.5 + 0.5;
+    s.style.cssText = [
+      'width:' + size + 'px',
+      'height:' + size + 'px',
+      'top:' + Math.random()*100 + '%',
+      'left:' + Math.random()*100 + '%',
+      'animation-delay:' + Math.random()*3 + 's',
+      'animation-duration:' + (Math.random()*2+2) + 's'
+    ].join(';');
+    container.appendChild(s);
+  }
+})();
+</script>
+</body>
+</html>

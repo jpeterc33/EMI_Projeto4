@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+  <title>AR — Cidade Futurista</title>
+  <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { overflow:hidden; font-family:'Segoe UI',sans-serif; }
+
+    /* ── OVERLAY ── */
+    #overlay {
+      position:fixed; inset:0; z-index:9999;
+      background:linear-gradient(135deg,#060916,#0d1b3e,#060916);
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      padding:2rem; text-align:center;
+      transition:opacity 0.8s;
+    }
+    #overlay.hide { opacity:0; pointer-events:none; }
+
+    .grid-bg {
+      position:absolute; inset:0; pointer-events:none;
+      background-image:
+        linear-gradient(rgba(0,200,255,0.04) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(0,200,255,0.04) 1px,transparent 1px);
+      background-size:40px 40px;
+    }
+    .glow-center {
+      position:absolute; width:500px; height:500px;
+      background:radial-gradient(circle,rgba(0,100,255,0.12),transparent 70%);
+      border-radius:50%; top:50%; left:50%;
+      transform:translate(-50%,-50%); pointer-events:none;
+    }
+
+    .ov-content { position:relative; z-index:1; max-width:400px; width:100%; }
+    .ov-badge {
+      display:inline-block; border:1px solid rgba(0,200,255,0.5);
+      color:rgba(0,200,255,0.9); font-size:0.65rem;
+      letter-spacing:0.2em; padding:0.3rem 1rem; margin-bottom:1.2rem;
+    }
+    #overlay h1 {
+      font-size:clamp(1.8rem,5vw,2.6rem); font-weight:700;
+      color:#fff; line-height:1.1; margin-bottom:0.5rem;
+    }
+    #overlay h1 span { color:#00c8ff; }
+    #overlay .sub {
+      color:rgba(255,255,255,0.55); font-size:0.85rem;
+      line-height:1.7; margin-bottom:1.2rem;
+    }
+
+    .instr {
+      background:rgba(0,200,255,0.05);
+      border:1px solid rgba(0,200,255,0.15);
+      padding:0.9rem 1.1rem; margin-bottom:1.2rem; text-align:left;
+    }
+    .instr h3 {
+      font-size:0.62rem; letter-spacing:0.15em; color:#00c8ff;
+      text-transform:uppercase; margin-bottom:0.5rem;
+    }
+    .instr li {
+      font-size:0.8rem; color:rgba(255,255,255,0.65);
+      line-height:1.8; list-style:none; padding-left:1.1rem; position:relative;
+    }
+    .instr li::before { content:'›'; position:absolute; left:0; color:#00c8ff; }
+
+    .marker-box {
+      background:rgba(255,255,255,0.04);
+      border:1px solid rgba(255,255,255,0.1);
+      padding:0.8rem; margin-bottom:1.4rem;
+    }
+    .marker-box p {
+      font-size:0.68rem; color:rgba(255,255,255,0.45);
+      margin-bottom:0.6rem;
+    }
+    /* Marcador Hiro desenhado em CSS/SVG */
+    .marker-svg {
+      width:110px; height:110px; margin:0 auto; display:block;
+    }
+
+    #btnStart {
+      background:linear-gradient(90deg,#0057ff,#00c8ff);
+      border:none; color:#fff; font-size:0.82rem; font-weight:700;
+      letter-spacing:0.12em; text-transform:uppercase;
+      padding:0.85rem 2rem; cursor:pointer; width:100%;
+      max-width:280px; transition:opacity 0.2s;
+      clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+    }
+    #btnStart:hover { opacity:0.85; }
+
+    /* HUD */
+    #hud {
+      position:fixed; top:0.8rem; left:0.8rem; right:0.8rem;
+      z-index:500; display:none; justify-content:space-between;
+      pointer-events:none;
+    }
+    #hud.show { display:flex; }
+    .hud-tag {
+      background:rgba(0,0,0,0.65); border:1px solid rgba(0,200,255,0.3);
+      color:rgba(255,255,255,0.85); font-size:0.65rem;
+      letter-spacing:0.08em; padding:0.35rem 0.8rem;
+      backdrop-filter:blur(6px);
+    }
+    .hud-tag b { color:#00c8ff; }
+
+    /* HINT */
+    #hint {
+      position:fixed; bottom:1.5rem; left:50%;
+      transform:translateX(-50%); z-index:500;
+      background:rgba(0,0,0,0.75); border:1px solid rgba(0,200,255,0.3);
+      color:rgba(255,255,255,0.85); font-size:0.78rem;
+      padding:0.5rem 1.4rem; white-space:nowrap;
+      backdrop-filter:blur(6px); display:none;
+      animation:blink 2s infinite;
+    }
+    #hint.show { display:block; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  </style>
+</head>
+<body>
+
+<!-- OVERLAY -->
+<div id="overlay">
+  <div class="grid-bg"></div>
+  <div class="glow-center"></div>
+  <div class="ov-content">
+    <div class="ov-badge">WebAR · A-Frame · AR.js</div>
+    <h1>Cidade<br><span>Futurista</span></h1>
+    <p class="sub">Projeta uma torre arquitetónica do futuro no teu espaço físico usando a câmara do dispositivo.</p>
+    <div class="instr">
+      <h3>Como usar</h3>
+      <ul>
+        <li>Permite o acesso à câmara quando solicitado</li>
+        <li>Imprime ou mostra o marcador abaixo</li>
+        <li>Aponta a câmara para o marcador</li>
+        <li>Observa a cidade emergir em AR</li>
+      </ul>
+    </div>
+    <div class="marker-box">
+      <p>MARCADOR — imprime ou mostra no ecrã</p>
+      <svg class="marker-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <rect width="100" height="100" fill="white"/>
+        <rect x="10" y="10" width="80" height="80" fill="black"/>
+        <rect x="20" y="20" width="60" height="60" fill="white"/>
+        <!-- padrão interno do Hiro -->
+        <rect x="25" y="25" width="10" height="10" fill="black"/>
+        <rect x="40" y="25" width="15" height="8" fill="black"/>
+        <rect x="65" y="25" width="10" height="10" fill="black"/>
+        <rect x="25" y="40" width="8"  height="15" fill="black"/>
+        <rect x="65" y="40" width="8"  height="15" fill="black"/>
+        <rect x="25" y="65" width="10" height="10" fill="black"/>
+        <rect x="42" y="60" width="12" height="15" fill="black"/>
+        <rect x="65" y="65" width="10" height="10" fill="black"/>
+        <rect x="36" y="36" width="28" height="28" fill="black"/>
+        <rect x="41" y="41" width="18" height="18" fill="white"/>
+        <rect x="46" y="46" width="8"  height="8"  fill="black"/>
+      </svg>
+      <p style="margin-top:0.5rem;font-size:0.62rem">Marcador "hiro" — padrão AR.js</p>
+    </div>
+    <button id="btnStart">INICIAR EXPERIÊNCIA →</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-tag"><b>AR</b> ATIVO</div>
+  <div class="hud-tag">Cidade Futurista</div>
+  <div class="hud-tag">A-Frame + AR.js</div>
+</div>
+
+<!-- HINT -->
+<div id="hint">📷 Aponta para o marcador</div>
+
+<!-- CENA AR -->
+<a-scene id="arScene"
+  embedded
+  arjs="sourceType:webcam; debugUIEnabled:false; detectionMode:mono_and_matrix; matrixCodeType:3x3;"
+  renderer="logarithmicDepthBuffer:true; precision:medium;"
+  vr-mode-ui="enabled:false"
+  style="display:none">
+
+  <a-marker preset="hiro" id="marker">
+    <a-entity id="cidade" cidade-flutuante force-neon>
+
+      <!-- BASE -->
+      <a-cylinder position="0 0.03 0" radius="0.5" height="0.06"
+        color="#001133" material="metalness:0.9;roughness:0.1;emissive:#001a66;emissiveIntensity:0.4">
+      </a-cylinder>
+
+      <!-- ANEL BASE -->
+      <a-torus position="0 0.06 0" radius="0.48" radius-tubular="0.008"
+        rotation="90 0 0" color="#00ffaa"
+        material="emissive:#00ffaa;emissiveIntensity:1.5">
+      </a-torus>
+
+      <!-- EDIFÍCIOS SATÉLITE -->
+      <a-box position="-0.3 0.2 0"  width="0.12" height="0.4" depth="0.12"
+        color="#001133" material="metalness:0.9;emissive:#003399;emissiveIntensity:0.3">
+      </a-box>
+      <a-box position="0.3 0.25 0"  width="0.12" height="0.5" depth="0.12"
+        color="#001133" material="metalness:0.9;emissive:#003399;emissiveIntensity:0.3">
+      </a-box>
+      <a-box position="0 0.18 -0.3" width="0.12" height="0.36" depth="0.12"
+        color="#001133" material="metalness:0.9;emissive:#003399;emissiveIntensity:0.25">
+      </a-box>
+      <a-box position="0 0.15 0.3"  width="0.12" height="0.3" depth="0.12"
+        color="#001133" material="metalness:0.9;emissive:#003399;emissiveIntensity:0.25">
+      </a-box>
+
+      <!-- TORRE PRINCIPAL -->
+      <a-box position="0 0.7 0" width="0.3" height="1.2" depth="0.3"
+        color="#001a4d" material="metalness:1;roughness:0.05;emissive:#0044cc;emissiveIntensity:0.2">
+      </a-box>
+
+      <!-- PISO INTERMÉDIO -->
+      <a-box position="0 0.38 0" width="0.48" height="0.055" depth="0.48"
+        color="#0033aa" material="metalness:1;roughness:0;emissive:#00aaff;emissiveIntensity:0.7">
+      </a-box>
+
+      <!-- ANEL NEON 1 -->
+      <a-torus position="0 0.5 0" radius="0.24" radius-tubular="0.011"
+        color="#00c8ff" material="emissive:#00c8ff;emissiveIntensity:1.8">
+      </a-torus>
+
+      <!-- ANEL NEON 2 -->
+      <a-torus position="0 0.9 0" radius="0.19" radius-tubular="0.009"
+        color="#7700ff" material="emissive:#7700ff;emissiveIntensity:1.8">
+      </a-torus>
+
+      <!-- TOPO -->
+      <a-cone position="0 1.45 0" radius-bottom="0.16" radius-top="0.02" height="0.3"
+        color="#0022aa" material="metalness:1;roughness:0;emissive:#0066ff;emissiveIntensity:0.6">
+      </a-cone>
+
+      <!-- ANTENA -->
+      <a-cylinder position="0 1.7 0" radius="0.01" height="0.22"
+        color="#00c8ff" material="emissive:#00c8ff;emissiveIntensity:2">
+      </a-cylinder>
+
+      <!-- PONTA DA ANTENA -->
+      <a-sphere id="ponta" position="0 1.82 0" radius="0.022"
+        color="#ff4400" material="emissive:#ff4400;emissiveIntensity:2">
+      </a-sphere>
+
+      <!-- LUZ -->
+      <a-light type="point" color="#00c8ff" intensity="1.2" distance="3" position="0 0.8 0"></a-light>
+
+    </a-entity>
+  </a-marker>
+
+  <a-entity camera></a-entity>
+</a-scene>
+
+<script>
+// ── COMPONENTE: cidade-flutuante ────────────────────────
+AFRAME.registerComponent('cidade-flutuante', {
+  schema: {
+    velRot:  { type:'number', default: 25  },
+    ampFlut: { type:'number', default: 0.035 },
+    freqFlut:{ type:'number', default: 1.0  }
+  },
+  init: function() {
+    this.t = 0;
+    this.rotY = 0;
+  },
+  tick: function(time, delta) {
+    if (!delta) return;
+    var dt = delta / 1000;
+    this.t += dt;
+    // Flutuação senoidal
+    var y = 0.02 + Math.sin(this.t * this.data.freqFlut * Math.PI * 2) * this.data.ampFlut;
+    // Rotação contínua
+    this.rotY += this.data.velRot * dt;
+    this.el.object3D.position.y = y;
+    this.el.object3D.rotation.y = THREE.MathUtils.degToRad(this.rotY);
+    // Piscar antena
+    var ponta = document.querySelector('#ponta');
+    if (ponta) {
+      var on = Math.sin(this.t * 2.5 * Math.PI * 2) > 0;
+      ponta.setAttribute('material', 'emissiveIntensity', on ? 2 : 0);
+    }
+  }
+});
+
+// ── COMPONENTE: force-neon ──────────────────────────────
+AFRAME.registerComponent('force-neon', {
+  init: function() {
+    var self = this;
+    setTimeout(function() { self.aplicar(); }, 600);
+  },
+  aplicar: function() {
+    var els = this.el.querySelectorAll('a-box,a-cone,a-cylinder,a-torus,a-sphere');
+    els.forEach(function(el, i) {
+      var mat = el.getAttribute('material') || {};
+      var base = parseFloat(mat.emissiveIntensity) || 0.3;
+      el.setAttribute('material', Object.assign({}, mat, {
+        emissiveIntensity: base * (1 + Math.sin(i * 0.9) * 0.25),
+        opacity: 0.96,
+        transparent: true
+      }));
+    });
+  }
+});
+
+// ── OVERLAY ─────────────────────────────────────────────
+document.getElementById('btnStart').addEventListener('click', function() {
+  var ov    = document.getElementById('overlay');
+  var scene = document.getElementById('arScene');
+  var hud   = document.getElementById('hud');
+  var hint  = document.getElementById('hint');
+  ov.classList.add('hide');
+  setTimeout(function() {
+    ov.style.display   = 'none';
+    scene.style.display = 'block';
+    hud.classList.add('show');
+    hint.classList.add('show');
+  }, 800);
+});
+
+// ── DETEÇÃO MARCADOR ────────────────────────────────────
+window.addEventListener('load', function() {
+  setTimeout(function() {
+    var m = document.querySelector('#marker');
+    if (!m) return;
+    m.addEventListener('markerFound', function() {
+      var h = document.getElementById('hint');
+      h.textContent = '✅ Marcador detetado!';
+      setTimeout(function() { h.style.display='none'; }, 2500);
+    });
+    m.addEventListener('markerLost', function() {
+      var h = document.getElementById('hint');
+      h.textContent = '📷 Aponta para o marcador';
+      h.style.display = 'block';
+    });
+  }, 2000);
+});
+</script>
+</body>
+</html>
